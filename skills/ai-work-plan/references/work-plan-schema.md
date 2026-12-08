@@ -74,7 +74,7 @@
 | `task.current_flow` | 지금 사람이 하는 순서. 3~5개 |
 | `agent.inputs`, `agent.steps`, `agent.outputs` | 각각 1~4개 |
 | `agent.rules` | 작업 기준을 담은 파일과 그 내용. 최대 4개 |
-| `agent.results` | 1~3개. 한 개가 슬라이드 한 장이 된다. `text`, `table`, `image` 중 하나 이상. `image` 는 `ai-work-plan-output` 기준 상대 경로 |
+| `agent.results` | 1~6개. 한 개가 슬라이드 한 장이 된다. `text`, `table`, `image` 중 하나 이상. `image` 는 `ai-work-plan-output` 기준 상대 경로 |
 | `agent.results[].table` | 5행 5열 이내. `image` 가 있으면 이미지 옆에 보여 준다 |
 | `plan.success_criteria` | 2~4개. 숫자를 넣는다 |
 | `plan.needs[].type` | `자료` 또는 `승인` |

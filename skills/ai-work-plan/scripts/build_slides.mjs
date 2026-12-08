@@ -26,7 +26,7 @@ export function validate(p) {
   need(str(p.task?.summary), 'task.summary 가 비어 있습니다');
   need(str(a.purpose), 'agent.purpose 가 비어 있습니다');
   const results = arr(a.results);
-  need(results.length >= 1 && results.length <= 3, 'agent.results 는 1~3개여야 합니다');
+  need(results.length >= 1 && results.length <= 6, 'agent.results 는 1~6개여야 합니다');
   results.forEach((r, i) => {
     need(str(r.title), `agent.results[${i}].title 이 비어 있습니다`);
     need(str(r.text) || r.table || str(r.image), `agent.results[${i}] 에 text, table, image 중 하나가 필요합니다`);
@@ -236,10 +236,10 @@ addEventListener('click',e=>go(e.clientX<innerWidth/3?-1:1));addEventListener('r
   return { html, warnings, pages: pages.length };
 }
 
-// 설치된 Edge 나 Chrome 으로 slides.html 을 PDF 로 인쇄한다. 브라우저가 없으면 false
-function makePdf(htmlPath, pdfPath) {
+// 이 PC 의 Edge 나 Chrome 실행 파일. 없으면 undefined
+export function findBrowser() {
   const e = process.env;
-  const exe = [
+  return [
     e['ProgramFiles(x86)'] && join(e['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'),
     e.ProgramFiles && join(e.ProgramFiles, 'Microsoft/Edge/Application/msedge.exe'),
     e.ProgramFiles && join(e.ProgramFiles, 'Google/Chrome/Application/chrome.exe'),
@@ -252,6 +252,11 @@ function makePdf(htmlPath, pdfPath) {
     '/usr/bin/chromium-browser',
     '/usr/bin/microsoft-edge',
   ].find((x) => x && existsSync(x));
+}
+
+// 설치된 Edge 나 Chrome 으로 slides.html 을 PDF 로 인쇄한다. 브라우저가 없으면 false
+function makePdf(htmlPath, pdfPath) {
+  const exe = findBrowser();
   rmSync(pdfPath, { force: true }); // 예전 PDF 가 남아 새 것처럼 보이지 않게 한다
   if (!exe) return false;
   const profile = mkdtempSync(join(tmpdir(), 'ai-work-plan-pdf-'));

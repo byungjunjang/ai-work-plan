@@ -10,11 +10,11 @@
 4. `ai-work-plan-output/slides.html` 을 브라우저로 열어 확인한다. 화살표 키로 넘긴다.
 5. `제출해 줘` 라고 말한다. 에이전트가 보낼 파일 3개를 보여 주면 `제출` 이라고 답한다. 강사가 알려 준 접수 정보 한 줄을 넣는다.
 
-결과물 화면 캡처를 넣으려면 3번 전에 `ai-work-plan-output/captures/` 에 이미지를 둔다.
+에이전트가 결과물(파일, 웹 대시보드 화면)을 직접 캡처해서 슬라이드에 넣는다. 결과물 한 개가 한 장이고 6개까지다. 로그인이 필요한 화면이나 엑셀·워드·PPT 처럼 찍지 못하는 결과물은 에이전트가 수강생에게 캡처를 요청한다. 직접 고른 캡처를 쓰려면 3번 전에 `ai-work-plan-output/captures/` 에 이미지를 둔다.
 
-## 슬라이드 7~9장
+## 슬라이드 7~12장
 
-표지 → 업무와 병목 → 내 에이전트 구조 → 결과물(1~3장) → AI Work Plan → 30일 실행 계획 → 요청과 다음 단계
+표지 → 업무와 병목 → 내 에이전트 구조 → 결과물(1~6장) → AI Work Plan → 30일 실행 계획 → 요청과 다음 단계
 
 PDF 는 수강생 PC 의 Edge 나 Chrome 으로 만든다. 둘 다 없으면 HTML 만 만든다.
 
@@ -33,7 +33,7 @@ PDF 는 수강생 PC 의 Edge 나 Chrome 으로 만든다. 둘 다 없으면 HTM
 | [INSTALL.md](INSTALL.md) | 에이전트가 읽는 설치 순서 |
 | [skills/ai-work-plan/SKILL.md](skills/ai-work-plan/SKILL.md) | 스킬 본문 · 분석 → 인터뷰 → JSON → 슬라이드 → 제출 |
 | `skills/ai-work-plan/references/work-plan-schema.md` | `work-plan.json` 형식과 예시 |
-| `skills/ai-work-plan/scripts/` | `build_slides.mjs` · `submit.mjs` (Node 18 이상, 설치할 패키지 없음) |
+| `skills/ai-work-plan/scripts/` | `build_slides.mjs` · `capture.mjs` · `submit.mjs` (Node 18 이상, 설치할 패키지 없음) |
 | [instructor/](instructor/) | 접수용 Apps Script 와 준비 순서 |
 
 ## 밖으로 나가는 것
