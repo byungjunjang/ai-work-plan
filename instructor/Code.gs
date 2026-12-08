@@ -59,5 +59,5 @@ function handle(req) {
     if (folder.getFilesByName(b.getName()).hasNext()) b.setName(b.getName().replace(/(\.\w+)$/, '_' + stamp + '$1'));
     folder.createFile(b);
   });
-  return { ok: true, folder: name, files: blobs.map((b) => b.getName()) };
+  return { ok: true, folder: name, url: folder.getUrl(), files: blobs.map((b) => b.getName()) };
 }

@@ -31,6 +31,19 @@ export function validate(p) {
     need(str(r.title), `agent.results[${i}].title 이 비어 있습니다`);
     need(str(r.text) || r.table || str(r.image), `agent.results[${i}] 에 text, table, image 중 하나가 필요합니다`);
   });
+  // 슬라이드 제목. 쓰는 법은 형식 문서의 "슬라이드 제목 쓰는 법"
+  const heads = [
+    ...['task', 'agent', 'plan', 'thirty_days', 'next'].map((k) => [`headlines.${k}`, p.headlines?.[k]]),
+    ...results.map((r, i) => [`agent.results[${i}].headline`, r.headline]),
+  ];
+  for (const [path, v] of heads) {
+    need(str(v), `${path} 가 비어 있습니다 (슬라이드 제목)`);
+    if (!str(v)) continue;
+    // ponytail: 낱말 목록으로만 본다. 뜻은 못 본다. 걸리면 고치라는 주의만 낸다
+    if (/\.(md|csv|json|xlsx?|py|js|html)\b|API|JSON|CSV|AGENTS|스크립트|프롬프트|파이프라인|스킬/i.test(v))
+      warnings.push(`${path} 에 개발 용어나 파일명이 있습니다. 업무 언어로 바꾸세요`);
+    if (!/니다\.?$/.test(v.trim())) warnings.push(`${path} 는 "~합니다" 로 끝나는 문장으로 쓰세요`);
+  }
   need(str(pl.goal), 'plan.goal 이 비어 있습니다');
   const sc = arr(pl.success_criteria).length;
   need(sc >= 2 && sc <= 4, 'plan.success_criteria 는 2~4개여야 합니다');
@@ -88,38 +101,39 @@ export function render(p, baseDir) {
     .sort((x, y) => y.score - x.score);
   const results = arr(a.results);
   const plain = (xs) => `<ul class="plain">${li(xs)}</ul>`;
-  const page = (no, label, title, body) =>
-    `<header><p class="kick"><b>${no}</b>${label}</p><h2>${t(title)}</h2></header><div class="body">${body}</div>`;
+  const h = p.headlines;
+  const page = (no, label, title, lede, body) =>
+    `<header><p class="kick"><b>${no}</b>${label}</p><h2>${t(title)}</h2>${lede ? `<p class="lede">${t(lede)}</p>` : ''}</header><div class="body">${body}</div>`;
 
   const pages = [
     `<div class="cv-l"><p class="kick">AI WORK PLAN</p><h1>${t(m.topic)}</h1><p class="who"><b>${esc(m.name)}</b>${esc(m.org)}<br>${esc(m.date)}</p></div>
      <div class="cv-r"><h3>목표</h3><p class="goal">${t(pl.goal)}</p><h3>성공 기준</h3><ol class="num">${num(pl.success_criteria)}</ol></div>`,
 
-    page('02', '업무와 병목', k.summary,
+    page('02', '업무와 병목', h.task, k.summary,
       `<div class="stats"><div><h3>빈도</h3><b>${t(k.frequency ?? '-')}</b></div><div><h3>한 번에 걸리는 시간</h3><b>${t(k.duration ?? '-')}</b></div><div class="grow"><h3>틀렸을 때의 위험</h3><p>${t(k.risk ?? '-')}</p></div></div>
        <div><h3>지금 하는 순서</h3><ol class="flow">${num(k.current_flow)}</ol></div>
        <div class="call"><h3>가장 막히는 지점</h3><p>${t(k.bottleneck ?? '-')}</p></div>`),
 
-    page('03', `내 에이전트${a.name ? ' · ' + esc(a.name) : ''}${a.tool ? ' (' + esc(a.tool) + ')' : ''}`, a.purpose,
+    page('03', `내 에이전트${a.name ? ' · ' + esc(a.name) : ''}${a.tool ? ' (' + esc(a.tool) + ')' : ''}`, h.agent, a.purpose,
       `<div class="pipe"><div><h3>입력</h3>${plain(a.inputs)}</div><div class="proc"><h3>처리 단계</h3><ol class="num">${num(a.steps)}</ol></div><div><h3>출력</h3>${plain(a.outputs)}</div></div>
        <div class="row"><div class="rules"><h3>작업 기준</h3>${plain(a.rules)}</div>
        <div class="ba"><div><h3>전</h3><p>${t(a.before ?? '-')}</p></div><div class="after"><h3>후</h3><p>${t(a.after ?? '-')}</p></div></div></div>`),
 
     ...results.map((r, i) =>
-      page('03', `결과물 ${i + 1} / ${results.length}${r.source ? ' · ' + esc(r.source) : ''}`, r.title, resultBody(r, baseDir, warnings))),
+      page('03', `결과물 ${i + 1} / ${results.length} · ${esc(r.title)}`, r.headline, r.source, resultBody(r, baseDir, warnings))),
 
-    page('04', 'AI Work Plan', pl.goal,
+    page('04', 'AI Work Plan', h.plan, '',
       `<div class="cols"><div><h3>성공 기준</h3><ol class="num big">${num(pl.success_criteria)}</ol></div>
        <div><h3>필요한 자료와 승인</h3><ul class="needs">${arr(pl.needs)
          .map((x) => `<li><em${x.type === '승인' ? ' class="ok"' : ''}>${esc(x.type ?? '')}</em><span>${t(x.item)}<small>${t(x.owner ?? '')}</small></span></li>`)
          .join('')}</ul><h3>사용 도구</h3><p class="chips">${arr(pl.tools).map((x) => `<span>${esc(x)}</span>`).join('')}</p></div></div>`),
 
-    page('05', '30일 실행 계획', `첫 주 · ${arr(p.thirty_days)[0]?.actions?.[0] ?? ''}`,
+    page('05', '30일 실행 계획', h.thirty_days, '',
       `<div class="tl">${arr(p.thirty_days)
         .map((w, i) => `<div class="wk"><b>${esc(w.week ?? `${i + 1}주차`)}</b>${plain(w.actions)}<p class="check"><em>확인</em>${t(w.check ?? '-')}</p></div>`)
         .join('')}</div>`),
 
-    page('06', '요청과 다음 단계', n.next_step,
+    page('06', '요청과 다음 단계', h.next, `다음 단계 · ${n.next_step}`,
       `<div class="cols"><div><h3>요청 사항</h3><ol class="num big">${num(n.asks)}</ol></div>
        <div><h3>다음 후보 업무</h3>${cands.length
          ? cands
@@ -144,7 +158,8 @@ html,body{height:100%;background:#fff;color:var(--ink);font-family:Pretendard,"M
 h1{font-size:60px;line-height:1.18;letter-spacing:-.02em;font-weight:800;margin:20px 0 40px}
 h2{font-size:38px;line-height:1.25;letter-spacing:-.02em;font-weight:800;margin-top:10px}
 h3{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--sub);margin-bottom:10px}
-header{margin-bottom:28px}
+.lede{font-size:19px;color:var(--sub);margin-top:8px}
+header{margin-bottom:26px}
 .body{flex:1;min-height:0;display:flex;flex-direction:column;gap:24px}
 footer{position:absolute;left:72px;right:72px;bottom:22px;display:flex;justify-content:space-between;font-size:12px;color:var(--sub)}
 ul,ol{padding-left:22px}
