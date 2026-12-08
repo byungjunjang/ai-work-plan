@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// work-plan.json 과 slides.html 두 파일만 강사의 접수 주소(Apps Script 웹 앱)로 보낸다.
+// 사용: node submit.mjs <ai-work-plan-output 폴더> --to "<접수 주소>|<코드>"
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+const MAX_BYTES = 10 * 1024 * 1024; // 두 파일 합계. instructor/Code.gs 와 같은 값
+const fail = (msg) => {
+  console.error('제출 실패: ' + msg);
+  process.exit(1);
+};
+
+const args = process.argv.slice(2);
+const dir = args[0];
+const to = args[args.indexOf('--to') + 1];
+if (!dir || !args.includes('--to') || !to) fail('사용법: node submit.mjs <폴더> --to "<접수 주소>|<코드>"');
+
+const cut = to.lastIndexOf('|');
+const url = to.slice(0, cut).trim();
+const code = to.slice(cut + 1).trim();
+// 구글 Apps Script 웹 앱 주소로만 보낸다. 다른 주소로는 파일이 나가지 않는다.
+if (cut < 0 || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url) || !code)
+  fail('접수 정보 형식이 다릅니다. 강사가 준 한 줄(https://script.google.com/macros/s/…/exec|코드)을 그대로 넣으세요.');
+
+const names = ['work-plan.json', 'slides.html'];
+for (const n of names) if (!existsSync(join(dir, n))) fail(`파일이 없습니다: ${join(dir, n)}`);
+if (statSync(join(dir, 'slides.html')).mtimeMs < statSync(join(dir, 'work-plan.json')).mtimeMs)
+  fail('slides.html 이 work-plan.json 보다 오래됐습니다. build_slides.mjs 를 다시 실행하세요.');
+
+const bufs = names.map((n) => readFileSync(join(dir, n)));
+const size = bufs.reduce((s, b) => s + b.length, 0);
+if (size > MAX_BYTES) fail(`두 파일이 ${(size / 1048576).toFixed(1)} MB 입니다. 10 MB 이하로 줄이세요(캡처 이미지를 줄이거나 빼세요).`);
+
+let meta;
+try {
+  meta = JSON.parse(bufs[0].toString('utf8').replace(/^﻿/, '')).meta;
+} catch (e) {
+  fail('work-plan.json 을 읽지 못했습니다: ' + e.message);
+}
+
+let text;
+try {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      code,
+      name: meta.name,
+      topic: meta.topic,
+      date: meta.date,
+      files: names.map((n, i) => ({ name: n, content: bufs[i].toString('base64') })),
+    }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  text = await res.text();
+} catch (e) {
+  fail(`연결하지 못했습니다(${e.cause?.code ?? e.name}). 회사 망이 막았을 수 있습니다. 수집 폴더에 직접 올리는 방법을 쓰세요.`);
+}
+
+let out;
+try {
+  out = JSON.parse(text);
+} catch {
+  fail('접수 주소가 응답하지 않습니다. 접수가 닫혔거나 주소가 틀렸습니다. 강사에게 확인하세요.');
+}
+if (!out.ok) fail(out.error ?? '알 수 없는 오류');
+console.log(`제출 완료: 폴더 "${out.folder}" 에 ${out.files.join(', ')} 저장`);
