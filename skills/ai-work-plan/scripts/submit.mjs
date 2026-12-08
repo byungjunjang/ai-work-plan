@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// work-plan.json 과 slides.html 두 파일만 강사의 접수 주소(Apps Script 웹 앱)로 보낸다.
+// work-plan.json, slides.html, slides.pdf 세 파일만 강사의 접수 주소(Apps Script 웹 앱)로 보낸다.
 // 사용: node submit.mjs <ai-work-plan-output 폴더> --to "<접수 주소>|<코드>"
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MAX_BYTES = 10 * 1024 * 1024; // 두 파일 합계. instructor/Code.gs 와 같은 값
+const MAX_BYTES = 20 * 1024 * 1024; // 파일 합계. instructor/Code.gs 와 같은 값
 // process.exit 를 쓰지 않는다. Windows 에서 fetch 직후에 쓰면 Node 가 비정상 종료한다.
 const fail = (msg) => {
   throw new Error(msg);
@@ -28,12 +28,16 @@ if (cut < 0 || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(
 
 const names = ['work-plan.json', 'slides.html'];
 for (const n of names) if (!existsSync(join(dir, n))) fail(`파일이 없습니다: ${join(dir, n)}`);
-if (statSync(join(dir, 'slides.html')).mtimeMs < statSync(join(dir, 'work-plan.json')).mtimeMs)
-  fail('slides.html 이 work-plan.json 보다 오래됐습니다. build_slides.mjs 를 다시 실행하세요.');
+// PDF 는 Edge 나 Chrome 이 없는 PC 에서는 안 만들어진다. 없으면 두 파일만 보낸다
+if (existsSync(join(dir, 'slides.pdf'))) names.push('slides.pdf');
+else console.log('주의: slides.pdf 가 없어 HTML 과 JSON 만 보냅니다.');
+const jsonTime = statSync(join(dir, 'work-plan.json')).mtimeMs;
+for (const n of names.slice(1))
+  if (statSync(join(dir, n)).mtimeMs < jsonTime) fail(`${n} 이 work-plan.json 보다 오래됐습니다. build_slides.mjs 를 다시 실행하세요.`);
 
 const bufs = names.map((n) => readFileSync(join(dir, n)));
 const size = bufs.reduce((s, b) => s + b.length, 0);
-if (size > MAX_BYTES) fail(`두 파일이 ${(size / 1048576).toFixed(1)} MB 입니다. 10 MB 이하로 줄이세요(캡처 이미지를 줄이거나 빼세요).`);
+if (size > MAX_BYTES) fail(`파일 합계가 ${(size / 1048576).toFixed(1)} MB 입니다. 20 MB 이하로 줄이세요(캡처 이미지를 줄이거나 빼세요).`);
 
 let meta;
 try {

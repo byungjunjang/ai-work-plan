@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// work-plan.json → slides.html (슬라이드 6장, 파일 하나, 외부 자원 없음)
+// work-plan.json → slides.html + slides.pdf (파일 하나씩, 외부 자원 없음)
 // 사용: node build_slides.mjs <work-plan.json>   |   node build_slides.mjs --selftest
-import { readFileSync, writeFileSync, existsSync, mkdtempSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { dirname, join, resolve, extname } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const esc = (s) =>
@@ -54,149 +55,221 @@ export function validate(p) {
   return { errors, warnings };
 }
 
-const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 
-function resultHtml(r, baseDir, warnings) {
-  let body = '';
+const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
+const num = (xs) => arr(xs).map((x, i) => `<li><i>${String(i + 1).padStart(2, '0')}</i><span>${t(x)}</span></li>`).join('');
+
+function resultBody(r, baseDir, warnings) {
+  let img = '';
   if (r.image) {
     const file = resolve(baseDir, r.image);
     const mime = MIME[extname(file).toLowerCase()];
-    if (mime && existsSync(file)) body += `<img alt="${esc(r.title)}" src="data:${mime};base64,${readFileSync(file).toString('base64')}">`;
+    if (mime && existsSync(file)) img = `<figure><img alt="${esc(r.title)}" src="data:${mime};base64,${readFileSync(file).toString('base64')}"></figure>`;
     else warnings.push(`이미지를 넣지 못했습니다: ${r.image}`);
   }
-  if (r.text) body += `<p class="quote">${t(r.text)}</p>`;
-  if (r.table && !body.includes('<img')) {
-    // 이미지가 있으면 표는 뺀다. 한 칸에 둘 다 넣으면 이미지가 너무 작아진다
+  let side = r.text ? `<p class="quote">${t(r.text)}</p>` : '';
+  if (r.table) {
     const head = arr(r.table.head).slice(0, 5);
     const rows = arr(r.table.rows).slice(0, 5);
-    body += `<table>${head.length ? `<tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>` : ''}${rows
+    side += `<table>${head.length ? `<tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>` : ''}${rows
       .map((row) => `<tr>${arr(row).slice(0, 5).map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`)
       .join('')}</table>`;
   }
-  return `<div class="res"><div class="res-h"><b>${t(r.title)}</b><span>${esc(r.source ?? '')}</span></div>${body}</div>`;
+  return `<div class="result">${img}${side ? `<div class="r-side">${side}</div>` : ''}</div>`;
 }
 
 export function render(p, baseDir) {
   const warnings = [];
   const m = p.meta, k = p.task, a = p.agent, pl = p.plan, n = p.next;
+  // ponytail: 강조색이 밝으면 흰 글자가 안 보인다. 대비 검사는 하지 않는다
   const accent = /^#[0-9a-fA-F]{6}$/.test(m.accent ?? '') ? m.accent : '#0B5FFF';
   const cands = arr(n.candidates)
     .map((c) => ({ ...c, score: c.freq_score + c.time_score + (4 - c.risk_score) }))
     .sort((x, y) => y.score - x.score);
-  const col = (label, xs) => `<div class="box"><h3>${label}</h3><ul>${li(xs)}</ul></div>`;
-  const slide = (no, label, title, body) =>
-    `<section class="slide"><header><span class="kick">${no} · ${label}</span><h2>${t(title)}</h2></header><div class="body">${body}</div></section>`;
+  const results = arr(a.results);
+  const plain = (xs) => `<ul class="plain">${li(xs)}</ul>`;
+  const page = (no, label, title, body) =>
+    `<header><p class="kick"><b>${no}</b>${label}</p><h2>${t(title)}</h2></header><div class="body">${body}</div>`;
 
-  const slides = [
-    `<section class="slide cover"><div class="bar"></div><span class="kick">AI WORK PLAN</span><h1>${t(m.topic)}</h1><p class="who">${esc(m.name)} · ${esc(m.org)}</p><p class="date">${esc(m.date)}</p></section>`,
+  const pages = [
+    `<div class="cv-l"><p class="kick">AI WORK PLAN</p><h1>${t(m.topic)}</h1><p class="who"><b>${esc(m.name)}</b>${esc(m.org)}<br>${esc(m.date)}</p></div>
+     <div class="cv-r"><h3>목표</h3><p class="goal">${t(pl.goal)}</p><h3>성공 기준</h3><ol class="num">${num(pl.success_criteria)}</ol></div>`,
 
-    slide('02', '업무와 병목', k.summary,
-      `<div class="row metrics"><div class="box"><h3>빈도</h3><p class="big">${t(k.frequency ?? '-')}</p></div><div class="box"><h3>한 번에 걸리는 시간</h3><p class="big">${t(k.duration ?? '-')}</p></div><div class="box grow"><h3>틀렸을 때의 위험</h3><p>${t(k.risk ?? '-')}</p></div></div>
-       <h3>지금 하는 순서</h3><ol class="flow">${li(k.current_flow)}</ol>
-       <div class="box hero"><h3>가장 막히는 지점</h3><p class="mid">${t(k.bottleneck ?? '-')}</p></div>`),
+    page('02', '업무와 병목', k.summary,
+      `<div class="stats"><div><h3>빈도</h3><b>${t(k.frequency ?? '-')}</b></div><div><h3>한 번에 걸리는 시간</h3><b>${t(k.duration ?? '-')}</b></div><div class="grow"><h3>틀렸을 때의 위험</h3><p>${t(k.risk ?? '-')}</p></div></div>
+       <div><h3>지금 하는 순서</h3><ol class="flow">${num(k.current_flow)}</ol></div>
+       <div class="call"><h3>가장 막히는 지점</h3><p>${t(k.bottleneck ?? '-')}</p></div>`),
 
-    slide('03', `내 에이전트${a.name ? ' · ' + esc(a.name) : ''}${a.tool ? ' (' + esc(a.tool) + ')' : ''}`, a.purpose,
-      `<div class="row three">${col('입력', a.inputs)}${col('처리 단계', a.steps)}${col('출력', a.outputs)}</div>
-       <div class="row split"><div class="side">${col('작업 기준', a.rules)}<div class="box hero"><h3>전 → 후</h3><p>${t(a.before ?? '-')}</p><p class="mid">→ ${t(a.after ?? '-')}</p></div></div>
-       <div class="results">${arr(a.results).map((r) => resultHtml(r, baseDir, warnings)).join('')}<div class="dots"></div></div></div>`),
+    page('03', `내 에이전트${a.name ? ' · ' + esc(a.name) : ''}${a.tool ? ' (' + esc(a.tool) + ')' : ''}`, a.purpose,
+      `<div class="pipe"><div><h3>입력</h3>${plain(a.inputs)}</div><div class="proc"><h3>처리 단계</h3><ol class="num">${num(a.steps)}</ol></div><div><h3>출력</h3>${plain(a.outputs)}</div></div>
+       <div class="row"><div class="rules"><h3>작업 기준</h3>${plain(a.rules)}</div>
+       <div class="ba"><div><h3>전</h3><p>${t(a.before ?? '-')}</p></div><div class="after"><h3>후</h3><p>${t(a.after ?? '-')}</p></div></div></div>`),
 
-    slide('04', 'AI Work Plan', pl.goal,
-      `<div class="row split"><div class="half"><h3>성공 기준</h3><ol class="crit">${li(pl.success_criteria)}</ol><h3>사용 도구</h3><p class="chips">${arr(pl.tools).map((x) => `<span>${esc(x)}</span>`).join('')}</p></div>
-       <div class="half"><h3>필요한 자료와 승인</h3><table><tr><th>항목</th><th>구분</th><th>담당</th></tr>${arr(pl.needs)
-         .map((x) => `<tr><td>${t(x.item)}</td><td>${esc(x.type ?? '')}</td><td>${esc(x.owner ?? '')}</td></tr>`)
-         .join('')}</table></div></div>`),
+    ...results.map((r, i) =>
+      page('03', `결과물 ${i + 1} / ${results.length}${r.source ? ' · ' + esc(r.source) : ''}`, r.title, resultBody(r, baseDir, warnings))),
 
-    slide('05', '30일 실행 계획', `첫 주 · ${arr(p.thirty_days)[0]?.actions?.[0] ?? ''}`,
-      `<div class="row weeks">${arr(p.thirty_days)
-        .map((w, i) => `<div class="box${i === 0 ? ' hero' : ''}"><h3>${esc(w.week ?? `${i + 1}주차`)}</h3><ul>${li(w.actions)}</ul><p class="check">확인 · ${t(w.check ?? '-')}</p></div>`)
+    page('04', 'AI Work Plan', pl.goal,
+      `<div class="cols"><div><h3>성공 기준</h3><ol class="num big">${num(pl.success_criteria)}</ol></div>
+       <div><h3>필요한 자료와 승인</h3><ul class="needs">${arr(pl.needs)
+         .map((x) => `<li><em${x.type === '승인' ? ' class="ok"' : ''}>${esc(x.type ?? '')}</em><span>${t(x.item)}<small>${t(x.owner ?? '')}</small></span></li>`)
+         .join('')}</ul><h3>사용 도구</h3><p class="chips">${arr(pl.tools).map((x) => `<span>${esc(x)}</span>`).join('')}</p></div></div>`),
+
+    page('05', '30일 실행 계획', `첫 주 · ${arr(p.thirty_days)[0]?.actions?.[0] ?? ''}`,
+      `<div class="tl">${arr(p.thirty_days)
+        .map((w, i) => `<div class="wk"><b>${esc(w.week ?? `${i + 1}주차`)}</b>${plain(w.actions)}<p class="check"><em>확인</em>${t(w.check ?? '-')}</p></div>`)
         .join('')}</div>`),
 
-    slide('06', '요청과 다음 단계', n.next_step,
-      `<div class="row split"><div class="half"><h3>요청 사항</h3><ul class="asks">${li(n.asks)}</ul></div>
-       <div class="half"><h3>다음 후보 업무 (점수 = 빈도 + 시간 + 낮은 위험)</h3>${cands.length
-         ? `<table><tr><th>업무</th><th>빈도</th><th>시간</th><th>위험</th><th>점수</th></tr>${cands
-             .map((c) => `<tr><td>${t(c.title)}</td><td>${esc(c.frequency ?? '')}</td><td>${esc(c.duration ?? '')}</td><td>${esc(c.risk ?? '')}</td><td><b>${c.score}</b></td></tr>`)
-             .join('')}</table>`
+    page('06', '요청과 다음 단계', n.next_step,
+      `<div class="cols"><div><h3>요청 사항</h3><ol class="num big">${num(n.asks)}</ol></div>
+       <div><h3>다음 후보 업무</h3>${cands.length
+         ? cands
+             .map((c) => `<div class="cand"><p><span>${t(c.title)}</span><b>${c.score}</b></p><div class="bar"><i style="width:${Math.round((c.score / 9) * 100)}%"></i></div><small>빈도 ${t(c.frequency ?? '-')} · 시간 ${t(c.duration ?? '-')} · 위험 ${t(c.risk ?? '-')}</small></div>`)
+             .join('') + '<p class="note">점수 = 빈도 + 시간 + (4 − 위험). 9점이 가장 높다</p>'
          : '<p>-</p>'}</div></div>`),
   ];
+  const foot = (i) => `<footer><span>${esc(m.name)} · ${esc(m.topic)}</span><span>${i + 1} / ${pages.length}</span></footer>`;
 
   const html = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(m.topic)} · ${esc(m.name)}</title>
 <style>
-:root{--a:${accent}}
-*{box-sizing:border-box;margin:0}
-html,body{height:100%;background:#fff;color:#111;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
+:root{--a:${accent};--as:color-mix(in srgb,var(--a) 9%,#fff);--ink:#111418;--sub:#5B6470;--line:#E3E6EA;--soft:#F5F6F8}
+*{box-sizing:border-box;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html,body{height:100%;background:#fff;color:var(--ink);font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
 #stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:0 0}
-.slide{position:absolute;inset:0;padding:48px 64px 56px;display:none;flex-direction:column;background:#fff;font-size:19px;line-height:1.45}
+.slide{position:absolute;inset:0;padding:52px 72px 64px;display:none;flex-direction:column;background:#fff;font-size:18px;line-height:1.5;word-break:keep-all;overflow:hidden}
 .slide.on{display:flex}
-.kick{font-size:14px;font-weight:700;letter-spacing:.08em;color:var(--a)}
-h1{font-size:60px;line-height:1.2;margin:18px 0 28px;word-break:keep-all}
-h2{font-size:32px;line-height:1.3;margin-top:8px;word-break:keep-all}
-h3{font-size:14px;font-weight:700;color:#666;margin-bottom:8px}
-header{margin-bottom:22px}
-.body{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px}
-.row{display:flex;gap:16px}
-.row>*{min-width:0}
-.box{border:1px solid #ddd;border-radius:10px;padding:14px 18px;flex:1}
-.box.hero{border:2px solid var(--a)}
-.box.hero h3{color:var(--a)}
-.grow{flex:2}
-.big{font-size:34px;font-weight:800}
-.mid{font-size:24px;font-weight:700;word-break:keep-all}
+.kick{font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--sub)}
+.kick b{color:var(--a);margin-right:10px}
+h1{font-size:60px;line-height:1.18;letter-spacing:-.02em;font-weight:800;margin:20px 0 40px}
+h2{font-size:38px;line-height:1.25;letter-spacing:-.02em;font-weight:800;margin-top:10px}
+h3{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--sub);margin-bottom:10px}
+header{margin-bottom:28px}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;gap:24px}
+footer{position:absolute;left:72px;right:72px;bottom:22px;display:flex;justify-content:space-between;font-size:12px;color:var(--sub)}
 ul,ol{padding-left:22px}
-li{margin:4px 0;word-break:keep-all}
-.flow{display:flex;gap:12px;list-style:none;padding:0;counter-reset:f}
-.flow li{flex:1;border:1px solid #ddd;border-radius:10px;padding:14px 16px;margin:0;counter-increment:f}
-.flow li::before{content:counter(f);display:block;font-size:13px;font-weight:800;color:var(--a)}
-.three .box{font-size:16px}
-.split{flex:1;min-height:0}
-.side{width:36%;display:flex;flex-direction:column;gap:16px;font-size:16px}
-.side .box{flex:none}
-.results{flex:1;min-width:0;border:1px solid #ddd;border-radius:10px;padding:14px 18px;position:relative;overflow:hidden}
-.res{display:none;height:100%;flex-direction:column;gap:10px}
-.res.on{display:flex}
-.res-h{display:flex;justify-content:space-between;gap:12px;font-size:16px}
-.res-h span{color:#888;font-size:13px}
-.res img{max-width:100%;min-height:0;flex:1;object-fit:contain;object-position:left top}
-.quote{border-left:3px solid var(--a);padding-left:14px;font-size:17px}
-.dots{position:absolute;right:16px;bottom:10px;font-size:12px;color:#888}
-table{border-collapse:collapse;width:100%;font-size:16px}
-th,td{border-bottom:1px solid #ddd;padding:8px 10px;text-align:left;vertical-align:top}
-th{font-size:13px;color:#666}
-.half{flex:1;min-width:0}
-.half h3{margin-top:6px}
-.half table{font-size:18px}
-.crit{font-size:26px;font-weight:700;margin-bottom:24px}
-.crit li{margin:10px 0}
-.crit li::marker{color:var(--a)}
-.chips span{display:inline-block;border:1px solid #bbb;border-radius:99px;padding:4px 14px;margin:0 8px 8px 0;font-size:16px}
-.weeks{flex:1}
-.weeks .box{display:flex;flex-direction:column}
-.weeks h3{font-size:22px;color:#111}
-.weeks ul{flex:1}
-.check{border-top:1px solid #ddd;padding-top:10px;font-size:15px;color:#555}
-.asks{font-size:22px}
-.asks li{margin:10px 0}
-.est{font-size:11px;font-weight:700;color:#fff;background:#888;border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:middle}
-.cover{justify-content:center}
-.cover .bar{width:72px;height:8px;background:var(--a);margin-bottom:28px}
-.who{font-size:26px;font-weight:700}
-.date{font-size:18px;color:#666;margin-top:8px}
-#foot{position:absolute;left:64px;right:64px;bottom:20px;display:flex;justify-content:space-between;font-size:13px;color:#888}
-@media print{@page{size:1280px 720px;margin:0}html,body{overflow:visible;height:auto}#stage{position:static;transform:none!important;height:auto}.slide{display:flex!important;position:relative;height:720px;page-break-after:always}.res:first-child{display:flex}#foot{display:none}}
+.plain,.num,.flow,.needs{list-style:none;padding:0}
+.plain li{margin:6px 0;overflow-wrap:anywhere}
+.num li{display:flex;gap:14px;align-items:baseline;margin:6px 0}
+.num i{font-style:normal;font-weight:800;font-size:13px;color:var(--a);flex:none}
+.num.big li{padding:14px 0;margin:0;border-bottom:1px solid var(--line);font-size:24px;font-weight:700;line-height:1.35}
+.num.big i{font-size:30px;width:48px}
+.est{font-size:11px;font-weight:700;color:#fff;background:#8A919B;border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:middle}
+.cover{padding:0;flex-direction:row}
+.cv-l{flex:1;padding:72px;display:flex;flex-direction:column;justify-content:center}
+.cv-l .kick{color:var(--a)}
+.who{font-size:20px;color:var(--sub);line-height:1.6}
+.who b{display:block;font-size:28px;color:var(--ink)}
+.cv-r{width:470px;background:var(--a);color:#fff;padding:72px 52px;display:flex;flex-direction:column;justify-content:center}
+.cv-r h3,.cv-r .num i{color:#fff;opacity:.75}
+.goal{font-size:28px;font-weight:800;line-height:1.35;margin-bottom:40px}
+.cv-r .num li{font-size:20px;font-weight:600;padding:10px 0;margin:0;border-top:1px solid rgba(255,255,255,.3)}
+.stats{display:flex;gap:56px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.stats b{display:block;font-size:52px;font-weight:800;line-height:1.1;color:var(--a);white-space:nowrap}
+.stats p{font-size:20px;font-weight:600}
+.grow{flex:1}
+.flow{display:flex;gap:40px}
+.flow li{flex:1;display:block;background:var(--soft);border-radius:12px;padding:14px 18px;position:relative;font-size:18px;font-weight:600;margin:0}
+.flow i{display:block;font-style:normal;font-size:13px;font-weight:800;color:var(--a)}
+.flow li+li::before,.pipe>div+div::before,.ba>div+div::before{content:"→";position:absolute;left:-31px;top:50%;transform:translateY(-50%);font-size:22px;font-weight:400;color:#9AA1AB}
+.call{background:var(--as);border-left:6px solid var(--a);border-radius:0 12px 12px 0;padding:18px 28px}
+.call h3{color:var(--a)}
+.call p{font-size:28px;font-weight:800;line-height:1.3}
+.pipe,.row,.ba{display:flex;gap:40px}
+.pipe>div,.ba>div{flex:1;min-width:0;position:relative;border:1px solid var(--line);border-radius:12px;padding:18px 22px}
+.pipe .proc{flex:1.3;background:var(--a);border-color:var(--a);color:#fff}
+.proc h3,.proc .num i{color:#fff;opacity:.75}
+.proc li{font-weight:600}
+.row{flex:1;min-height:0}
+.rules{flex:1;min-width:0;padding-top:4px}
+.ba{flex:1.3;align-self:flex-start}
+.ba>div{background:var(--soft);border:0}
+.ba p{font-size:24px;font-weight:800;line-height:1.3}
+.ba .after{background:var(--as);box-shadow:inset 0 0 0 2px var(--a)}
+.after h3{color:var(--a)}
+.result{flex:1;min-height:0;display:flex;gap:36px}
+figure{flex:1.6;min-width:0;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex}
+figure img{width:100%;height:100%;object-fit:contain}
+.r-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:22px}
+.quote{border-left:4px solid var(--a);padding-left:22px;font-size:28px;font-weight:600;line-height:1.5}
+figure+.r-side .quote{font-size:18px}
+table{border-collapse:collapse;width:100%;font-size:17px}
+th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--sub);border-bottom:2px solid var(--ink)}
+.cols{display:flex;gap:64px;flex:1;min-height:0}
+.cols>div{flex:1;min-width:0}
+.needs{margin-bottom:28px}
+.needs li{display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-weight:600}
+.needs em,.check em{font-style:normal;font-size:12px;font-weight:800;flex:none;border-radius:6px;padding:3px 9px;background:var(--soft);color:var(--sub);margin-top:2px}
+.needs em.ok{background:var(--a);color:#fff}
+small{display:block;font-size:14px;font-weight:400;color:var(--sub)}
+.chips span{display:inline-block;background:var(--soft);border-radius:99px;padding:5px 16px;margin:0 8px 8px 0;font-size:16px;font-weight:600}
+.tl{flex:1;display:flex;position:relative;padding-top:34px}
+.tl::before{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:var(--line)}
+.wk{flex:1;min-width:0;display:flex;flex-direction:column;padding-right:28px;position:relative}
+.wk::before{content:"";position:absolute;left:0;top:-34px;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--a)}
+.wk:first-child::before{background:var(--a)}
+.wk>b{font-size:28px;font-weight:800;margin-bottom:10px}
+.wk:first-child>b{color:var(--a)}
+.wk li{margin:8px 0}
+.check{margin-top:auto;background:var(--soft);border-radius:10px;padding:12px 14px;font-size:15px}
+.check em{display:inline-block;background:none;padding:0;margin-right:8px;color:var(--a)}
+.wk:first-child .check{background:var(--as)}
+.cand{padding:14px 0;border-bottom:1px solid var(--line)}
+.cand p{display:flex;justify-content:space-between;align-items:baseline;gap:16px;font-size:22px;font-weight:700}
+.cand p b{font-size:34px;font-weight:800;color:#9AA1AB}
+.bar{height:8px;border-radius:99px;background:var(--soft);margin:6px 0 8px}
+.bar i{display:block;height:100%;border-radius:99px;background:#9AA1AB}
+.cand:first-of-type b,.cand:first-of-type .bar i{color:var(--a)}
+.cand:first-of-type .bar i{background:var(--a)}
+.note{font-size:13px;color:var(--sub);margin-top:12px}
+@media print{@page{size:1280px 720px;margin:0}html,body{overflow:visible;height:auto}#stage{position:static;transform:none!important;height:auto}.slide{display:flex!important;position:relative;inset:auto;width:1280px;height:720px;break-after:page}.slide:last-child{break-after:auto}}
 </style></head><body>
-<div id="stage">${slides.join('\n')}<div id="foot"><span>${esc(m.name)} · ${esc(m.topic)}</span><span id="pg"></span></div></div>
+<div id="stage">${pages.map((h, i) => `<section class="slide${i === 0 ? ' cover' : ''}">${h}${i ? foot(i) : ''}</section>`).join('\n')}</div>
 <script>
-const S=[...document.querySelectorAll('.slide')],stage=document.getElementById('stage');let i=0,f=0;
+const S=[...document.querySelectorAll('.slide')],stage=document.getElementById('stage');let i=0;
 function fit(){const s=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform='scale('+s+') translate(-50%,-50%)'}
-function show(){S.forEach((s,j)=>s.classList.toggle('on',j===i));const R=[...S[i].querySelectorAll('.res')];R.forEach((r,j)=>r.classList.toggle('on',j===f));
-const d=S[i].querySelector('.dots');if(d)d.textContent=R.length>1?'결과물 '+(f+1)+' / '+R.length:'';document.getElementById('pg').textContent=(i+1)+' / '+S.length}
-function go(d){const n=S[i].querySelectorAll('.res').length;if(d>0&&f<n-1)f++;else if(d<0&&f>0)f--;else{const j=i+d;if(j<0||j>=S.length)return;i=j;f=d<0?Math.max(0,S[i].querySelectorAll('.res').length-1):0}show()}
+function go(d){i=Math.max(0,Math.min(S.length-1,i+d));S.forEach((s,j)=>s.classList.toggle('on',j===i))}
 addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))go(1);if(['ArrowLeft','PageUp','Backspace'].includes(e.key))go(-1)});
-addEventListener('click',e=>go(e.clientX<innerWidth/3?-1:1));addEventListener('resize',fit);fit();show();
+addEventListener('click',e=>go(e.clientX<innerWidth/3?-1:1));addEventListener('resize',fit);fit();go(0);
 </script></body></html>`;
-  return { html, warnings };
+  return { html, warnings, pages: pages.length };
+}
+
+// 설치된 Edge 나 Chrome 으로 slides.html 을 PDF 로 인쇄한다. 브라우저가 없으면 false
+function makePdf(htmlPath, pdfPath) {
+  const e = process.env;
+  const exe = [
+    e['ProgramFiles(x86)'] && join(e['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'),
+    e.ProgramFiles && join(e.ProgramFiles, 'Microsoft/Edge/Application/msedge.exe'),
+    e.ProgramFiles && join(e.ProgramFiles, 'Google/Chrome/Application/chrome.exe'),
+    e['ProgramFiles(x86)'] && join(e['ProgramFiles(x86)'], 'Google/Chrome/Application/chrome.exe'),
+    e.LOCALAPPDATA && join(e.LOCALAPPDATA, 'Google/Chrome/Application/chrome.exe'),
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/microsoft-edge',
+  ].find((x) => x && existsSync(x));
+  rmSync(pdfPath, { force: true }); // 예전 PDF 가 남아 새 것처럼 보이지 않게 한다
+  if (!exe) return false;
+  const profile = mkdtempSync(join(tmpdir(), 'ai-work-plan-pdf-'));
+  try {
+    execFileSync(
+      exe,
+      ['--headless=new', '--disable-gpu', '--no-pdf-header-footer', `--user-data-dir=${profile}`, `--print-to-pdf=${pdfPath}`, pathToFileURL(htmlPath).href],
+      { stdio: 'ignore', timeout: 60_000 },
+    );
+  } catch {
+    // 아래 existsSync 로 판정한다
+  }
+  try {
+    rmSync(profile, { recursive: true, force: true });
+  } catch {
+    // 브라우저가 아직 파일을 잡고 있으면 임시 폴더는 남긴다
+  }
+  return existsSync(pdfPath);
 }
 
 function main() {
@@ -226,11 +299,14 @@ function main() {
     console.error('고칠 항목:\n' + v.errors.map((e) => ' - ' + e).join('\n'));
     process.exit(1);
   }
-  const { html, warnings } = render(plan, outDir);
+  const { html, warnings, pages } = render(plan, outDir);
   const out = join(outDir, 'slides.html');
   writeFileSync(out, html);
   for (const w of [...v.warnings, ...warnings]) console.log('주의: ' + w);
-  console.log(`완료: ${out} (${Math.round(html.length / 1024)} KB, 슬라이드 6장)`);
+  console.log(`완료: ${out} (${Math.round(html.length / 1024)} KB, 슬라이드 ${pages}장)`);
+  const pdf = join(outDir, 'slides.pdf');
+  if (makePdf(out, pdf)) console.log(`PDF: ${pdf}`);
+  else console.log('주의: PDF 를 만들지 못했습니다. Edge 나 Chrome 이 없습니다. slides.html 을 브라우저에서 열고 인쇄 → PDF 로 저장하세요.');
 }
 
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) main();

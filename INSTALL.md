@@ -20,7 +20,7 @@
    ```
    node <설치한 폴더>/scripts/build_slides.mjs --selftest
    ```
-   `완료: …slides.html (… 슬라이드 6장)` 이 나오면 성공이다.
+   `완료: …slides.html (… 슬라이드 7장)` 이 나오면 성공이다. 이어서 `PDF: …slides.pdf` 가 나오면 PDF 도 만들 수 있는 PC 다.
 6. 사용자에게 이렇게 알린다. "설치했습니다. 새 대화를 열고 'AI Work Plan 만들어 줘' 라고 말하세요." 스킬 목록은 새 대화에서 다시 읽힌다.
 
 ## 막혔을 때
