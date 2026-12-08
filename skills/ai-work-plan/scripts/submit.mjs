@@ -5,10 +5,14 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const MAX_BYTES = 10 * 1024 * 1024; // 두 파일 합계. instructor/Code.gs 와 같은 값
+// process.exit 를 쓰지 않는다. Windows 에서 fetch 직후에 쓰면 Node 가 비정상 종료한다.
 const fail = (msg) => {
-  console.error('제출 실패: ' + msg);
-  process.exit(1);
+  throw new Error(msg);
 };
+process.on('uncaughtException', (e) => {
+  console.error('제출 실패: ' + e.message);
+  process.exitCode = 1;
+});
 
 const args = process.argv.slice(2);
 const dir = args[0];
