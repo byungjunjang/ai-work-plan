@@ -209,7 +209,7 @@ function main() {
   if (arg === '--selftest') {
     // 형식 문서의 예시로 만들어 본다 (설치 확인용)
     const doc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'references', 'work-plan-schema.md'), 'utf8');
-    plan = JSON.parse(doc.match(/```json\n([\s\S]*?)\n```/)[1]);
+    plan = JSON.parse(doc.match(/```json\r?\n([\s\S]*?)\r?\n```/)[1]);
     outDir = mkdtempSync(join(tmpdir(), 'ai-work-plan-'));
   } else {
     const file = resolve(arg);
