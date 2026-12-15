@@ -1,0 +1,49 @@
+{
+  "name": "AI Work Plan",
+  "exclude": [".deploy/**"],
+  "open": ["world"],
+  "editorUrl": "",
+  "root": { "id": "world", "kind": "world", "name": "AI Work Plan", "children": [
+    { "id": "student", "kind": "actor", "name": "수강생", "summary": "답하고 검수하고 제출을 승인함" },
+    { "id": "instructor-person", "kind": "actor", "name": "강사", "summary": "접수 앱 배포, 접수 정보 배포" },
+    { "id": "aiwp", "kind": "system", "name": "ai-work-plan 스킬", "summary": "에이전트 폴더 → 발표 슬라이드 → 제출", "children": [
+      { "id": "guide", "kind": "container", "name": "작업 절차", "summary": "에이전트가 따르는 6단계 규칙", "children": [
+        { "id": "g-skill", "name": "6단계 절차", "summary": "분석→인터뷰→작성→제작→검수→제출", "paths": ["skills/ai-work-plan/SKILL.md"] },
+        { "id": "g-schema", "name": "작성 기준", "summary": "work-plan.json 형식·제목 쓰는 법", "paths": ["skills/ai-work-plan/references/**"] },
+        { "id": "g-docs", "name": "설치·사용 안내", "summary": "수강생·강사용 안내 문서", "paths": ["README.md", "INSTALL.md", "instructor/SETUP.md"] }
+      ]},
+      { "id": "tools", "kind": "container", "name": "단계별 스크립트", "summary": "에이전트가 단계마다 실행", "children": [
+        { "id": "s1-capture", "name": "1 · 결과물 캡처", "summary": "결과물 화면을 PNG 로 찍음", "paths": ["skills/ai-work-plan/scripts/capture.mjs"] },
+        { "id": "s4-build", "name": "4 · 슬라이드 제작", "summary": "work-plan.json → HTML·PDF 슬라이드", "paths": ["skills/ai-work-plan/scripts/build_slides.mjs"] },
+        { "id": "s56-submit", "name": "5·6 · 검수와 제출", "summary": "검수 확인 기록 후 세 파일 전송", "paths": ["skills/ai-work-plan/scripts/submit.mjs"] }
+      ]},
+      { "id": "receiver", "kind": "container", "name": "강사 접수 앱", "summary": "코드 확인 후 드라이브에 저장", "children": [
+        { "id": "r-code", "name": "접수 처리", "summary": "파일 검사, 이름-주제 폴더에 저장", "paths": ["instructor/**"] }
+      ]}
+    ]},
+    { "id": "outside", "kind": "outside", "name": "바깥 서비스", "summary": "PC 브라우저와 구글", "children": [
+      { "id": "ext-browser", "kind": "external", "name": "Edge·Chrome", "summary": "캡처와 PDF 를 창 없이 만듦",
+        "detect": { "text": "findBrowser|--headless", "label": "headless" } },
+      { "id": "ext-drive", "kind": "external", "name": "구글 드라이브", "summary": "강사 수집 폴더",
+        "detect": { "text": "DriveApp\\.", "label": "Drive API" } }
+    ]}
+  ]},
+  "links": [
+    { "from": "student", "to": "g-skill", "label": "AI Work Plan 만들어 줘" },
+    { "from": "g-skill", "to": "s1-capture", "label": "1단계" },
+    { "from": "g-skill", "to": "g-schema", "label": "3단계" },
+    { "from": "g-skill", "to": "s4-build", "label": "4단계" },
+    { "from": "g-skill", "to": "s56-submit", "label": "5·6단계" },
+    { "from": "student", "to": "s56-submit", "label": "확인·제출 답" },
+    { "from": "s56-submit", "to": "r-code", "label": "HTTPS POST" },
+    { "from": "instructor-person", "to": "r-code", "label": "배포" },
+    { "from": "r-code", "to": "ext-drive", "label": "Drive API" }
+  ],
+  "notes": {
+    "SKILL.md": "6단계 작업 절차: 분석부터 제출까지.",
+    "work-plan-schema.md": "work-plan.json 형식, 점수 기준, 제목 쓰는 법.",
+    "README.md": "수강생이 하는 일과 막혔을 때.",
+    "INSTALL.md": "에이전트 폴더에 스킬을 넣는 방법.",
+    "SETUP.md": "강사용 Apps Script 접수 앱 설정."
+  }
+}

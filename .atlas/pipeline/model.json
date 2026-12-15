@@ -1,0 +1,419 @@
+{
+  "name": "AI Work Plan · 작업 절차",
+  "repo": "../..",
+  "theme": "blueprint",
+  "extensions": [
+    ".md",
+    ".mjs",
+    ".gs"
+  ],
+  "exclude": [
+    ".deploy/**",
+    "ai-work-plan-output/**"
+  ],
+  "open": [
+    "world",
+    "prepare",
+    "compose",
+    "finish"
+  ],
+  "publish": false,
+  "source": false,
+  "editorUrl": "",
+  "root": {
+    "id": "world",
+    "kind": "world",
+    "name": "AI Work Plan",
+    "children": [
+      {
+        "id": "folder",
+        "kind": "group",
+        "name": "개인 에이전트 폴더",
+        "summary": "업무 규칙, 입력 자료, 결과물"
+      },
+      {
+        "id": "rules",
+        "kind": "group",
+        "name": "작성 기준",
+        "summary": "고객사명과 연락처는 빼고 추정은 따로 표시합니다."
+      },
+      {
+        "id": "person",
+        "kind": "group",
+        "name": "수강생",
+        "summary": "내용을 검토해 수정을 요청하거나 검수를 마칩니다."
+      },
+      {
+        "id": "prepare",
+        "kind": "system",
+        "name": "업무 파악",
+        "summary": "수강생이 분석 내용을 확인하면 인터뷰를 시작합니다.",
+        "children": [
+          {
+            "id": "analyze",
+            "kind": "container",
+            "name": "01  폴더 분석",
+            "summary": "업무 흐름을 파악하고 결과물을 최대 6개 캡처합니다.",
+            "children": [
+              {
+                "id": "survey",
+                "kind": "group",
+                "name": "프로젝트 조사",
+                "summary": "업무와 입출력, 작업 기준을 찾습니다.",
+                "paths": [
+                  "README.md",
+                  "INSTALL.md"
+                ]
+              },
+              {
+                "id": "capture",
+                "kind": "group",
+                "name": "결과물 캡처",
+                "summary": "기존 캡처를 우선 씁니다. 캡처가 없으면 표로 대체합니다.",
+                "paths": [
+                  "skills/ai-work-plan/scripts/capture.mjs"
+                ]
+              },
+              {
+                "id": "recap",
+                "kind": "group",
+                "name": "수강생 확인",
+                "summary": "분석 내용을 다섯 줄 이내로 요약해 확인받습니다."
+              }
+            ]
+          },
+          {
+            "id": "ask",
+            "kind": "container",
+            "name": "02  인터뷰",
+            "summary": "필수 4문항부터 시작해 최대 7문항을 하나씩 묻습니다.",
+            "children": [
+              {
+                "id": "must",
+                "kind": "group",
+                "name": "필수 질문 4개",
+                "summary": "발표 정보, 성공 기준, 첫 주 계획, 후보 업무를 묻습니다.",
+                "paths": [
+                  "skills/ai-work-plan/SKILL.md"
+                ]
+              },
+              {
+                "id": "optional",
+                "kind": "group",
+                "name": "추가 질문 최대 3개",
+                "summary": "빠진 업무 정보와 승인 요건, 위험을 보완합니다."
+              },
+              {
+                "id": "est",
+                "kind": "group",
+                "name": "추정 표시",
+                "summary": "건너뛴 답을 보완할 때 [추정]을 붙입니다."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "compose",
+        "kind": "system",
+        "name": "발표 자료 제작",
+        "summary": "계획서를 바꾸면 슬라이드를 다시 만듭니다.",
+        "children": [
+          {
+            "id": "plan",
+            "kind": "container",
+            "name": "03  계획서 작성",
+            "summary": "숫자로 성공 기준을 정하고 4주 실행 계획을 씁니다.",
+            "children": [
+              {
+                "id": "schema",
+                "kind": "group",
+                "name": "작성 기준",
+                "summary": "고객사명과 연락처, 실제 금액을 제외합니다.",
+                "paths": [
+                  "skills/ai-work-plan/references/work-plan-schema.md"
+                ]
+              },
+              {
+                "id": "planfile",
+                "kind": "datastore",
+                "name": "work-plan.json",
+                "summary": "업무와 결과물, 목표, 주간 계획, 다음 업무를 기록합니다."
+              }
+            ]
+          },
+          {
+            "id": "slides",
+            "kind": "container",
+            "name": "04  슬라이드 제작",
+            "summary": "HTML 7~12장을 만들고 PDF 변환을 시도합니다.",
+            "children": [
+              {
+                "id": "build",
+                "kind": "group",
+                "name": "계획서 검증",
+                "summary": "누락 항목과 제목 경고를 점검하고 원본을 고칩니다.",
+                "paths": [
+                  "skills/ai-work-plan/scripts/build_slides.mjs"
+                ]
+              },
+              {
+                "id": "html",
+                "kind": "group",
+                "name": "slides.html",
+                "summary": "결과물마다 한 장씩 배정한 오프라인 발표 자료입니다."
+              },
+              {
+                "id": "pdf",
+                "kind": "group",
+                "name": "slides.pdf",
+                "summary": "브라우저로 인쇄합니다. 생성에 실패해도 제출할 수 있습니다."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "finish",
+        "kind": "system",
+        "name": "검수와 제출",
+        "summary": "검수 확인과 제출 동의를 따로 받습니다.",
+        "children": [
+          {
+            "id": "review",
+            "kind": "container",
+            "name": "05  슬라이드 검수",
+            "summary": "‘확인’으로 검수를 마칩니다. 수정 시 03부터 반복합니다.",
+            "children": [
+              {
+                "id": "check",
+                "kind": "group",
+                "name": "수강생 검수",
+                "summary": "슬라이드와 제목 목록을 보고 고칠 곳을 정합니다."
+              },
+              {
+                "id": "fix",
+                "kind": "group",
+                "name": "수정 요청",
+                "summary": "계획서를 고친 뒤 슬라이드를 다시 만들어 검수받습니다."
+              },
+              {
+                "id": "approve",
+                "kind": "group",
+                "name": "검수 확인",
+                "summary": "‘확인’ 뒤 .approved를 기록합니다. 재제작하면 무효입니다."
+              }
+            ]
+          },
+          {
+            "id": "send",
+            "kind": "container",
+            "name": "06  최종 제출",
+            "summary": "파일명과 용량을 알리고 ‘제출’ 답변 후 보냅니다.",
+            "children": [
+              {
+                "id": "consent",
+                "kind": "group",
+                "name": "제출 동의",
+                "summary": "보낼 파일과 크기, 전송 후 삭제 불가를 안내합니다."
+              },
+              {
+                "id": "transmit",
+                "kind": "group",
+                "name": "파일 전송",
+                "summary": "검수 시각과 최신 파일, 총용량 20MB 이하를 확인합니다.",
+                "paths": [
+                  "skills/ai-work-plan/scripts/submit.mjs"
+                ]
+              },
+              {
+                "id": "receiver",
+                "kind": "group",
+                "name": "접수 앱",
+                "summary": "강사의 접수 코드와 파일 형식, 용량을 검사합니다.",
+                "paths": [
+                  "instructor/SETUP.md",
+                  "instructor/Code.gs"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "assets",
+        "kind": "group",
+        "name": "분석 결과와 답변",
+        "summary": "업무 요약, 결과물과 인터뷰 답변을 모읍니다."
+      },
+      {
+        "id": "preview",
+        "kind": "group",
+        "name": "제출 대상 파일",
+        "summary": "work-plan.json · slides.html · slides.pdf (생성 시)"
+      },
+      {
+        "id": "storage",
+        "kind": "datastore",
+        "name": "강사 Google Drive",
+        "summary": "돌려받은 폴더 링크로 파일을 확인합니다.",
+        "detect": {
+          "text": "DriveApp\\.getFolderById\\(",
+          "label": "저장"
+        }
+      }
+    ]
+  },
+  "links": [
+    {
+      "from": "survey",
+      "to": "capture",
+      "label": "결과물",
+      "weight": 10
+    },
+    {
+      "from": "capture",
+      "to": "recap",
+      "label": "캡처",
+      "weight": 10
+    },
+    {
+      "from": "recap",
+      "to": "must",
+      "label": "확인",
+      "weight": 10
+    },
+    {
+      "from": "must",
+      "to": "optional",
+      "label": "필요 시",
+      "weight": 10
+    },
+    {
+      "from": "optional",
+      "to": "est",
+      "label": "건너뛰기",
+      "weight": 10
+    },
+    {
+      "from": "schema",
+      "to": "planfile",
+      "label": "작성",
+      "weight": 10
+    },
+    {
+      "from": "planfile",
+      "to": "build",
+      "label": "JSON",
+      "weight": 10
+    },
+    {
+      "from": "build",
+      "to": "html",
+      "label": "생성",
+      "weight": 10
+    },
+    {
+      "from": "html",
+      "to": "pdf",
+      "label": "인쇄",
+      "weight": 10
+    },
+    {
+      "from": "check",
+      "to": "approve",
+      "label": "확인",
+      "weight": 10
+    },
+    {
+      "from": "check",
+      "to": "fix",
+      "label": "수정",
+      "weight": 10
+    },
+    {
+      "from": "approve",
+      "to": "consent",
+      "label": "확인",
+      "weight": 10
+    },
+    {
+      "from": "consent",
+      "to": "transmit",
+      "label": "제출",
+      "weight": 10
+    },
+    {
+      "from": "rules",
+      "to": "plan",
+      "label": "적용",
+      "weight": 16
+    },
+    {
+      "from": "person",
+      "to": "review",
+      "label": "검토",
+      "weight": 16
+    },
+    {
+      "from": "ask",
+      "to": "assets",
+      "label": "정리",
+      "weight": 15
+    },
+    {
+      "from": "slides",
+      "to": "preview",
+      "label": "생성",
+      "weight": 15
+    },
+    {
+      "from": "receiver",
+      "to": "storage",
+      "label": "저장",
+      "weight": 15
+    },
+    {
+      "from": "ask",
+      "to": "plan",
+      "label": "답변",
+      "weight": 1
+    },
+    {
+      "from": "slides",
+      "to": "check",
+      "label": "검수",
+      "weight": 1
+    },
+    {
+      "from": "fix",
+      "to": "planfile",
+      "label": "수정",
+      "weight": 1
+    },
+    {
+      "from": "folder",
+      "to": "survey",
+      "label": "입력",
+      "weight": 16
+    },
+    {
+      "from": "skills/ai-work-plan/scripts/submit.mjs",
+      "to": "instructor/Code.gs",
+      "label": "POST",
+      "weight": 10
+    }
+  ],
+  "labels": [],
+  "notes": {
+    "INSTALL.md": "현재 프로젝트에 설치하고 작동을 확인합니다.",
+    "README.md": "수강생의 사용 절차와 오류 해결 방법을 설명합니다.",
+    "skills/ai-work-plan/scripts/capture.mjs": "브라우저로 결과물을 캡처하고 PNG 파일로 저장합니다.",
+    "skills/ai-work-plan/SKILL.md": "폴더 분석부터 검수와 제출까지 여섯 단계를 정합니다.",
+    "skills/ai-work-plan/references/work-plan-schema.md": "계획서 구조와 슬라이드 제목, 후보 업무 점수 기준입니다.",
+    "skills/ai-work-plan/scripts/build_slides.mjs": "계획서를 검사하고 HTML과 PDF를 만듭니다.",
+    "skills/ai-work-plan/scripts/submit.mjs": "검수 시각을 기록하고 승인 상태를 검사한 뒤 전송합니다.",
+    "instructor/SETUP.md": "강사용 접수 앱과 수집 폴더를 설정합니다.",
+    "instructor/Code.gs": "접수 정보를 확인하고 파일을 강사 드라이브에 저장합니다."
+  }
+}
