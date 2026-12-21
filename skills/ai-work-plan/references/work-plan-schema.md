@@ -90,6 +90,21 @@
 | `thirty_days` | 정확히 4개(1주차~4주차). 각 `actions` 1~3개 |
 | `next.candidates` | 0~2개 |
 
+## 작업 폴더가 여러 개일 때
+
+파일은 하나이고 형식도 같다. 작업 폴더들을 아래처럼 합친다.
+
+| 항목 | 쓰는 법 |
+|---|---|
+| `meta.topic`, `task`, `plan`, `thirty_days`, `next` | 전체를 묶어 하나로 쓴다. 작업 폴더마다 따로 쓰지 않는다 |
+| `agent.name` | 대표 이름 뒤에 개수를 붙인다. 예: `weekly-report 외 1개` |
+| `agent.purpose` | 작업 폴더 전체가 하는 일을 한 문장으로 쓴다 |
+| `agent.inputs`, `agent.steps`, `agent.outputs` | 작업 폴더가 이어지면(에이전트 → 웹 앱) 이어진 순서대로 한 흐름으로 쓴다. 서로 다른 업무이면 `steps` 에 작업 폴더마다 한 줄을 쓴다. 각각 4개 이내 |
+| `agent.rules` | 앞에 작업 폴더 이름을 붙인다. 예: `weekly-report/AGENTS.md · 숫자는 원본과 대조한다` |
+| `agent.results` | 모든 작업 폴더의 결과물을 넣는다. 작업 폴더마다 1개 이상, 합계 6개 이내. 작업 폴더 순서로 놓는다 |
+| `agent.results[].source` | 프로젝트 루트 기준 경로로 쓴다. 작업 폴더 이름이 보여야 한다. 예: `weekly-report-app/대시보드 화면` |
+| `plan.success_criteria` | 서로 다른 업무이면 작업 폴더마다 숫자 1개 이상. 합계 4개 이내 |
+
 ## 슬라이드 제목 쓰는 법
 
 제목은 청중이 한 줄만 읽어도 **무엇이 어떻게 좋아지는지** 알게 쓴다. 청중은 개발자가 아닌 같은 직무의 동료와 상사다.
