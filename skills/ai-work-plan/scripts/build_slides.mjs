@@ -30,6 +30,7 @@ export function validate(p) {
   results.forEach((r, i) => {
     need(str(r.title), `agent.results[${i}].title 이 비어 있습니다`);
     need(str(r.text) || r.table || str(r.image), `agent.results[${i}] 에 text, table, image 중 하나가 필요합니다`);
+    if (!str(r.image)) warnings.push(`agent.results[${i}] 에 캡처가 없습니다 (${r.title})`);
   });
   // 슬라이드 제목. 쓰는 법은 형식 문서의 "슬라이드 제목 쓰는 법"
   const heads = [
